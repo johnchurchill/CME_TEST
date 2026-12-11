@@ -222,10 +222,9 @@
   // First click or keypress turns the sound on (browsers require a gesture).
   // If the first run already finished silently, that same gesture replays
   // the whole drop, this time with sound.
-  var gestured = false;
   function onGesture() {
     ensureAudio();
-    if (!gestured) { gestured = true; if (finished) resetWorld(); }
+    if (finished) resetWorld();
   }
   window.addEventListener("pointerdown", onGesture, { passive: true });
   window.addEventListener("keydown", onGesture);
