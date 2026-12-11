@@ -61,7 +61,8 @@
 
   var lastKnock = 0;
   function knock(strength, crack) {
-    if (!audioCtx || audioCtx.state !== "running") return;
+    if (!audioCtx) return;
+    if (audioCtx.state !== "running") { audioCtx.resume(); return; }
     var now = performance.now();
     if (now - lastKnock < 45) return;
     lastKnock = now;
@@ -131,12 +132,12 @@
       var piece = Bodies.rectangle(
         pos.x + lx * ca - ly * sa,
         pos.y + lx * sa + ly * ca,
-        w / 2 - 1, h / 2 - 1,
+        w / 2 - 3, h / 2 - 3,
         { angle: ang, friction: 0.55, frictionStatic: 0.9, sleepThreshold: 40,
           frictionAir: 0.012, restitution: 0.04, density: 0.0018, label: "shard" }
       );
-      Body.setVelocity(piece, { x: vel.x + spots[s][0] * 1.2, y: vel.y * 0.6 + spots[s][1] * 0.8 });
-      Body.setAngularVelocity(piece, (Math.random() - 0.5) * 0.15);
+      Body.setVelocity(piece, { x: vel.x + spots[s][0] * 5.0 + (Math.random() - 0.5) * 1.5, y: vel.y * 0.35 - 1.6 + spots[s][1] * 2.0 });
+      Body.setAngularVelocity(piece, (Math.random() - 0.5) * 0.4);
       Composite.add(world, piece);
     }
     knock(6, true);
@@ -183,10 +184,14 @@
   }
 
   // ---- main loop: runs until everything is at rest, then stops for good ----
-  var spawnTimer = setInterval(function () {
-    spawnBox();
-    if (spawned >= TOTAL) clearInterval(spawnTimer);
-  }, 48);
+  var spawnTimer = null;
+  function startSpawning() {
+    spawnTimer = setInterval(function () {
+      spawnBox();
+      if (spawned >= TOTAL) clearInterval(spawnTimer);
+    }, 48);
+  }
+  startSpawning();
 
   var quietSince = null;
   var startTime = performance.now();
@@ -202,6 +207,28 @@
     draw(); // one final frame; after this nothing is computed or redrawn
     if (rafId !== null) cancelAnimationFrame(rafId);
   }
+
+  function resetWorld() {
+    var bodies = Composite.allBodies(world);
+    for (var i = 0; i < bodies.length; i++) if (!bodies[i].isStatic) Composite.remove(world, bodies[i]);
+    breakQueue.length = 0;
+    spawned = 0; brokenCount = 0;
+    quietSince = null; finished = false;
+    startTime = performance.now(); last = performance.now();
+    if (spawnTimer) clearInterval(spawnTimer);
+    startSpawning();
+    rafId = requestAnimationFrame(tick);
+  }
+  // First click or keypress turns the sound on (browsers require a gesture).
+  // If the first run already finished silently, that same gesture replays
+  // the whole drop, this time with sound.
+  var gestured = false;
+  function onGesture() {
+    ensureAudio();
+    if (!gestured) { gestured = true; if (finished) resetWorld(); }
+  }
+  window.addEventListener("pointerdown", onGesture, { passive: true });
+  window.addEventListener("keydown", onGesture);
 
   var last = performance.now();
   function tick(now) {
